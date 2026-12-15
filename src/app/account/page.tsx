@@ -8,6 +8,7 @@ import { useUser } from "@/lib/useUser";
 import { money, sgDateTime, sizeLabel } from "@/lib/format";
 import type { Pet, Reward } from "@/lib/types";
 import { PetForm } from "@/components/PetForm";
+import { PetAvatar, ageLabel, birthdayLabel } from "@/components/PetAvatar";
 
 type Booking = {
   id: string; starts_at: string; status: string; estimated_total_cents: number; final_total_cents: number | null;
@@ -41,6 +42,7 @@ export default function AccountPage() {
   const [redemptions, setRedemptions] = useState<Redemption[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
   const [addingPet, setAddingPet] = useState(false);
+  const [editingPet, setEditingPet] = useState("");
   const [msg, setMsg] = useState("");
   const [now, setNow] = useState(0);
 
@@ -214,17 +216,28 @@ export default function AccountPage() {
           <div className="flex flex-[1_1_300px] flex-col gap-6">
             <div className="card flex flex-col gap-3">
               <h2 className="text-2xl">My pets</h2>
-              {pets.map((p) => (
-                <div key={p.id} className="flex items-center justify-between gap-3 border-t border-mint pt-3">
-                  <div className="flex flex-col">
-                    <span className="font-semibold">{p.name}</span>
-                    <span className="text-sm text-ink-soft">
-                      {[p.breed, p.species === "dog" && p.size ? sizeLabel[p.size].toLowerCase() : p.species, p.notes].filter(Boolean).join(" · ")}
-                    </span>
+              {pets.map((p) =>
+                editingPet === p.id ? (
+                  <div key={p.id} className="border-t border-mint pt-3">
+                    <PetForm ownerId={user.id} pet={p} onSaved={() => { setEditingPet(""); load(user.id); }} onCancel={() => setEditingPet("")} />
                   </div>
-                  <button className="text-sm text-ink-soft underline" onClick={() => removePet(p.id)}>Remove</button>
-                </div>
-              ))}
+                ) : (
+                  <div key={p.id} className="flex items-center gap-3 border-t border-mint pt-3">
+                    <PetAvatar pet={p} />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="font-semibold">{p.name}</span>
+                      <span className="text-sm text-ink-soft">
+                        {[p.breed, p.species === "dog" && p.size ? sizeLabel[p.size].toLowerCase() : p.species, ageLabel(p.birthday)].filter(Boolean).join(" · ")}
+                      </span>
+                      {p.birthday && <span className="text-sm text-teal">Birthday {birthdayLabel(p.birthday)}</span>}
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <button className="text-sm font-semibold text-teal underline" onClick={() => setEditingPet(p.id)}>Edit</button>
+                      <button className="text-sm text-ink-soft underline" onClick={() => removePet(p.id)}>Remove</button>
+                    </div>
+                  </div>
+                ),
+              )}
               {addingPet ? (
                 <PetForm ownerId={user.id} onSaved={() => { setAddingPet(false); load(user.id); }} onCancel={() => setAddingPet(false)} />
               ) : (

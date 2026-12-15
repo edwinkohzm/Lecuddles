@@ -7,6 +7,7 @@ import { useUser } from "@/lib/useUser";
 import type { Pet, Service } from "@/lib/types";
 import { money, priceFor, priceLabel, sgDate, sgTime, sizeLabel } from "@/lib/format";
 import { PetForm } from "@/components/PetForm";
+import { PetAvatar } from "@/components/PetAvatar";
 
 type Slot = { starts_at: string; remaining: number };
 
@@ -136,7 +137,8 @@ export function BookingFlow() {
             {pets.length > 0 && !addingPet && (
               <div className="flex flex-wrap gap-2.5">
                 {pets.map((p) => (
-                  <button key={p.id} className={petId === p.id ? "pill-on" : "pill-off"} onClick={() => { setPetId(p.id); setServiceId(""); setAddons([]); }}>
+                  <button key={p.id} className={`${petId === p.id ? "pill-on" : "pill-off"} flex items-center gap-2 py-1.5 pl-1.5`} onClick={() => { setPetId(p.id); setServiceId(""); setAddons([]); }}>
+                    <PetAvatar pet={p} size={32} />
                     {p.name} · {p.species === "dog" && p.size ? sizeLabel[p.size].toLowerCase() : p.species}
                   </button>
                 ))}

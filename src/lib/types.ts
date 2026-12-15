@@ -36,6 +36,8 @@ export type Pet = {
   size: PetSize | null;
   is_anxious_or_aggressive: boolean;
   notes: string | null;
+  photo_url: string | null;
+  birthday: string | null;
 };
 
 export type Reward = { id: string; name: string; description: string | null; cost_points: number };

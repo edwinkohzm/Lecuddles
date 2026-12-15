@@ -5,11 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useUser } from "@/lib/useUser";
 import { money, sgDate, sgTime, sizeLabel } from "@/lib/format";
+import { PetAvatar, ageLabel, birthdayLabel } from "@/components/PetAvatar";
 
 type AdminBooking = {
   id: string; starts_at: string; status: string; notes: string | null;
   estimated_total_cents: number; final_total_cents: number | null;
-  pets: { name: string; species: string; size: "small" | "medium" | "large" | null; breed: string | null; is_anxious_or_aggressive: boolean; notes: string | null } | null;
+  pets: { name: string; species: string; size: "small" | "medium" | "large" | null; breed: string | null; is_anxious_or_aggressive: boolean; notes: string | null; photo_url: string | null; birthday: string | null } | null;
   profiles: { full_name: string | null; phone: string | null } | null;
   service: { name: string } | null;
   transport: { name: string } | null;
@@ -46,7 +47,7 @@ export default function AdminPage() {
     const { data, error } = await sb
       .from("bookings")
       .select(
-        "id, starts_at, status, notes, estimated_total_cents, final_total_cents, pets(name, species, size, breed, is_anxious_or_aggressive, notes), profiles(full_name, phone), service:services!bookings_service_id_fkey(name), transport:services!bookings_transport_service_id_fkey(name), booking_addons(services(name))",
+        "id, starts_at, status, notes, estimated_total_cents, final_total_cents, pets(name, species, size, breed, is_anxious_or_aggressive, notes, photo_url, birthday), profiles(full_name, phone), service:services!bookings_service_id_fkey(name), transport:services!bookings_transport_service_id_fkey(name), booking_addons(services(name))",
       )
       .gte("starts_at", start)
       .lte("starts_at", end)
@@ -171,7 +172,11 @@ function BookingRow({ b, onSave }: { b: AdminBooking; onSave: (id: string, statu
   return (
     <div className="card flex flex-wrap items-start justify-between gap-4">
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
-        <span className="font-display text-2xl">{sgTime(b.starts_at)} · {b.pets?.name}</span>
+        <span className="flex items-center gap-3">
+          {b.pets && <PetAvatar pet={b.pets} size={44} />}
+          <span className="font-display text-2xl">{sgTime(b.starts_at)} · {b.pets?.name}</span>
+        </span>
+        {b.pets?.birthday && <span className="text-sm text-teal">Birthday {birthdayLabel(b.pets.birthday)} · {ageLabel(b.pets.birthday)}</span>}
         <span className="text-[15px]">
           {b.service?.name}{extras ? ` + ${extras}` : ""} · est. {money(b.estimated_total_cents)}
         </span>
