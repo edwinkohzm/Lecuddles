@@ -10,10 +10,11 @@ import { OpeningTimes } from "./OpeningTimes";
 import { Customers } from "./Customers";
 import { Approvals } from "./Approvals";
 import { Accounts } from "./Accounts";
+import { Products } from "./Products";
 import { Team } from "./Team";
 import { Pos } from "./Pos";
 
-type Tab = "pos" | "bookings" | "customers" | "approvals" | "accounts" | "times" | "team" | "orders" | "rewards";
+type Tab = "pos" | "bookings" | "customers" | "approvals" | "accounts" | "products" | "times" | "team" | "orders" | "rewards";
 const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
   { id: "pos", label: "Point of sale" },
   { id: "bookings", label: "Bookings" },
@@ -22,6 +23,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
   { id: "accounts", label: "Accounts", ownerOnly: true },
   { id: "orders", label: "Shop orders" },
   { id: "rewards", label: "Reward codes" },
+  { id: "products", label: "Products and prices", ownerOnly: true },
   { id: "times", label: "Opening times", ownerOnly: true },
   { id: "team", label: "Team", ownerOnly: true },
 ];
@@ -171,6 +173,7 @@ export default function AdminPage() {
 
         {isOwner && tab === "approvals" && <Approvals onMessage={setMsg} />}
         {isOwner && tab === "accounts" && <Accounts onMessage={setMsg} />}
+        {isOwner && tab === "products" && <Products onMessage={setMsg} />}
 
         {isOwner && tab === "times" && <OpeningTimes onMessage={setMsg} />}
 

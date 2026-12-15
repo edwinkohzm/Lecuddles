@@ -59,6 +59,7 @@ Row level security is on for every table: customers see only their own data, the
 | Shop orders, reward codes | Yes | Yes |
 | Daily approvals (day closings and points) | | Yes |
 | Accounts (all transactions, expenses, CSV for the accountant) | | Yes |
+| Products and prices (shop items, photos, stock, grooming prices) | | Yes |
 | Opening times, holidays | | Yes |
 | Team access | | Yes |
 

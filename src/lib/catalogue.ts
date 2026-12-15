@@ -11,6 +11,7 @@ export async function getServices(): Promise<Service[]> {
   const { data, error } = await sb()
     .from("services")
     .select("id, slug, name, description, kind, category, species, is_from_price, weekend_surcharge, sort_order, service_prices(size, price_cents)")
+    .eq("active", true)
     .order("sort_order");
   if (error) throw error;
   return (data ?? []) as Service[];
@@ -20,6 +21,7 @@ export async function getProducts(): Promise<Product[]> {
   const { data, error } = await sb()
     .from("products")
     .select("id, slug, name, description, category, price_cents, image_url, stock")
+    .eq("active", true)
     .order("sort_order");
   if (error) throw error;
   return (data ?? []) as Product[];

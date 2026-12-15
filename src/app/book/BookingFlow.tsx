@@ -34,6 +34,7 @@ export function BookingFlow() {
   useEffect(() => {
     sb.from("services")
       .select("id, slug, name, description, kind, category, species, is_from_price, weekend_surcharge, sort_order, service_prices(size, price_cents)")
+      .eq("active", true)
       .order("sort_order")
       .then(({ data }) => setServices((data ?? []) as Service[]));
     sb.from("salon_settings").select("weekend_surcharge_cents").eq("id", 1).maybeSingle()
