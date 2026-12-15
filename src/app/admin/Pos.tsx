@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { money, priceFor, sgDate, sgTime, sizeLabel } from "@/lib/format";
 import type { PetSize, Product, Service } from "@/lib/types";
 import { SALON } from "@/components/Footer";
+import { AddProof, ViewProof, uploadProof } from "./PaymentProof";
 
 type Line =
   | { key: string; kind: "service"; service: Service; size: PetSize | null; quantity: number; price: number }
@@ -23,13 +24,13 @@ type TodayBooking = {
 type Sale = {
   id: string; receipt_no: number; created_at: string; subtotal_cents: number; discount_cents: number; discount_note: string | null;
   total_cents: number; payment_method: "cash" | "paynow"; cash_received_cents: number | null; change_cents: number | null;
-  paynow_ref: string | null; status: string; walk_in_name: string | null; void_reason: string | null;
+  paynow_ref: string | null; paynow_proof_path: string | null; status: string; walk_in_name: string | null; void_reason: string | null;
   customer: { full_name: string | null; phone: string | null } | null;
   sale_items: { name: string; quantity: number; unit_price_cents: number; line_total_cents: number }[];
 };
 
 const SALE_SELECT =
-  "id, receipt_no, created_at, subtotal_cents, discount_cents, discount_note, total_cents, payment_method, cash_received_cents, change_cents, paynow_ref, status, walk_in_name, void_reason, customer:profiles!sales_customer_id_fkey(full_name, phone), sale_items(name, quantity, unit_price_cents, line_total_cents)";
+  "id, receipt_no, created_at, subtotal_cents, discount_cents, discount_note, total_cents, payment_method, cash_received_cents, change_cents, paynow_ref, paynow_proof_path, status, walk_in_name, void_reason, customer:profiles!sales_customer_id_fkey(full_name, phone), sale_items(name, quantity, unit_price_cents, line_total_cents)";
 
 let keySeq = 0;
 const newKey = () => `l${++keySeq}`;
@@ -60,6 +61,8 @@ export function Pos({ onMessage, isOwner }: { onMessage: (m: string) => void; is
   const [method, setMethod] = useState<"cash" | "paynow">("cash");
   const [cashIn, setCashIn] = useState("");
   const [paynowRef, setPaynowRef] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Sale | null>(null);
 
@@ -70,6 +73,14 @@ export function Pos({ onMessage, isOwner }: { onMessage: (m: string) => void; is
   const [closeRow, setCloseRow] = useState<{ status: string; counted_cash_cents: number; expected_cash_cents: number } | null>(null);
 
   const today = sgDate(0);
+
+  useEffect(() => {
+    if (!proof) return;
+    const url = URL.createObjectURL(proof);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setProofUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [proof]);
 
   const loadToday = useCallback(async () => {
     const start = new Date(`${today}T00:00:00+08:00`).toISOString();
@@ -183,6 +194,8 @@ export function Pos({ onMessage, isOwner }: { onMessage: (m: string) => void; is
     setRewardCode("");
     setCashIn("");
     setPaynowRef("");
+    setProof(null);
+    setProofUrl(null);
     setMethod("cash");
   }
 
@@ -210,9 +223,20 @@ export function Pos({ onMessage, isOwner }: { onMessage: (m: string) => void; is
       p_reward_code: rewardCode || null,
       p_booking_id: bookingId || null,
     });
+    if (error) {
+      setBusy(false);
+      return onMessage(error.message);
+    }
+    const created = data as { id: string; created_at: string };
+    if (method === "paynow" && proof) {
+      try {
+        await uploadProof(created.id, created.created_at, proof);
+      } catch (err) {
+        onMessage(`Sale saved, but ${(err as Error).message.toLowerCase()}. Add the photo again from Today's sales.`);
+      }
+    }
     setBusy(false);
-    if (error) return onMessage(error.message);
-    const { data: full } = await sb.from("sales").select(SALE_SELECT).eq("id", (data as { id: string }).id).single();
+    const { data: full } = await sb.from("sales").select(SALE_SELECT).eq("id", created.id).single();
     setReceipt(full as unknown as Sale);
     resetSale();
     loadToday();
@@ -410,7 +434,17 @@ export function Pos({ onMessage, isOwner }: { onMessage: (m: string) => void; is
           ) : (
             <div className="flex flex-col gap-1.5">
               <label className="label">PayNow reference (optional)<input className="input" value={paynowRef} onChange={(e) => setPaynowRef(e.target.value)} placeholder="Last 4 of the transaction ID" /></label>
-              <span className="text-sm text-ink-soft">Check the payment has arrived in the salon&apos;s bank app before charging.</span>
+              <div className="flex items-center gap-3">
+                {proofUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={proofUrl} alt="Transfer photo" className="h-20 w-16 rounded-lg border border-mint-line object-cover" />
+                )}
+                <label className="btn-outline min-h-11 cursor-pointer py-2 text-sm">
+                  {proof ? "Retake photo" : "Take photo of transfer"}
+                  <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
+                </label>
+              </div>
+              <span className="text-sm text-ink-soft">A photo is only a record. Check the money has actually arrived in the salon&apos;s bank app before charging.</span>
             </div>
           )}
           <button className="btn-primary text-lg" disabled={busy || !lines.length || (method === "cash" && change < 0)} onClick={charge}>
@@ -431,6 +465,12 @@ export function Pos({ onMessage, isOwner }: { onMessage: (m: string) => void; is
               </span>
               <span className="flex items-center gap-3">
                 <strong className={s.status === "voided" ? "text-ink-soft line-through" : ""}>{money(s.total_cents)}</strong>
+                {s.payment_method === "paynow" && s.status === "completed" &&
+                  (s.paynow_proof_path ? (
+                    <ViewProof path={s.paynow_proof_path} label="Photo" />
+                  ) : (
+                    <AddProof saleId={s.id} createdAt={s.created_at} onDone={(m) => { onMessage(m); loadToday(); }} />
+                  ))}
                 <button className="text-sm text-teal underline" onClick={() => setReceipt(s)}>Receipt</button>
                 {isOwner && s.status === "completed" && <button className="text-sm text-ink-soft underline" onClick={() => voidSale(s)}>Void</button>}
               </span>

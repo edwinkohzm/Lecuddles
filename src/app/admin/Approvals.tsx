@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { money, sgDate } from "@/lib/format";
+import { money, sgDate, sgTime } from "@/lib/format";
+import { ViewProof } from "./PaymentProof";
 
 type Tx = {
   id: string; created_at: string; status: "approved" | "pending" | "rejected"; reason: string; delta: number;
@@ -40,6 +41,7 @@ export function Approvals({ onMessage }: { onMessage: (m: string) => void }) {
   const [close, setClose] = useState<Close | null>(null);
   const [pendingCloses, setPendingCloses] = useState<string[]>([]);
   const [posTotal, setPosTotal] = useState(0);
+  const [paynowSales, setPaynowSales] = useState<{ id: string; receipt_no: number; created_at: string; total_cents: number; paynow_ref: string | null; paynow_proof_path: string | null }[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -50,6 +52,14 @@ export function Approvals({ onMessage }: { onMessage: (m: string) => void }) {
       sb.from("day_closes").select("day").eq("status", "pending").order("day", { ascending: false }),
       sb.rpc("pos_day_totals", { p_day: day }),
     ]);
+    const { data: pn } = await sb
+      .from("sales")
+      .select("id, receipt_no, created_at, total_cents, paynow_ref, paynow_proof_path")
+      .eq("payment_method", "paynow").eq("status", "completed")
+      .gte("created_at", new Date(`${day}T00:00:00+08:00`).toISOString())
+      .lte("created_at", new Date(`${day}T23:59:59+08:00`).toISOString())
+      .order("created_at");
+    setPaynowSales(pn ?? []);
     setClose((cl ?? null) as Close | null);
     setPendingCloses(((pc ?? []) as { day: string }[]).map((x) => x.day));
     setPosTotal(tot?.[0]?.total_cents ?? 0);
@@ -153,6 +163,17 @@ export function Approvals({ onMessage }: { onMessage: (m: string) => void }) {
             {close.notes && <p className="text-sm">Staff note: {close.notes}</p>}
             {posTotal !== close.expected_cash_cents + close.paynow_cents && (
               <p className="text-sm text-[#92400e]">Sales have changed since staff closed the day (for example a void). Ask staff to close it again.</p>
+            )}
+            {paynowSales.length > 0 && (
+              <div className="flex flex-col gap-1.5 rounded-2xl bg-mint p-3">
+                <span className="text-sm font-semibold">PayNow sales: check them against the bank statement</span>
+                {paynowSales.map((s) => (
+                  <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-[15px]">
+                    <span>#{s.receipt_no} · {sgTime(s.created_at)} · {money(s.total_cents)}{s.paynow_ref ? ` · ref ${s.paynow_ref}` : ""}</span>
+                    {s.paynow_proof_path ? <ViewProof path={s.paynow_proof_path} /> : <span className="text-sm font-semibold text-[#92400e]">No photo</span>}
+                  </div>
+                ))}
+              </div>
             )}
             {close.status === "approved" ? (
               <span className="self-start rounded-full bg-mint px-3 py-1 text-sm font-semibold text-teal">Approved</span>
