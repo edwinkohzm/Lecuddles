@@ -51,6 +51,7 @@ export default function AdminPage() {
   const isAdmin = role === "staff" || role === "owner";
   const isOwner = role === "owner";
   const [tab, setTab] = useState<Tab>("bookings");
+  const [chargeId, setChargeId] = useState<string | null>(null);
   const [day, setDay] = useState(sgDate(0));
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -159,12 +160,12 @@ export default function AdminPage() {
             </div>
             {bookings.length === 0 && <p className="card text-ink-soft">No bookings on this day.</p>}
             {bookings.map((b) => (
-              <BookingRow key={b.id} b={b} onSave={updateBooking} />
+              <BookingRow key={b.id} b={b} onSave={updateBooking} onCharge={(id) => { setChargeId(id); setTab("pos"); setMsg(""); }} />
             ))}
           </div>
         )}
 
-        {tab === "pos" && <Pos onMessage={setMsg} isOwner={isOwner} />}
+        {tab === "pos" && <Pos onMessage={setMsg} isOwner={isOwner} startBookingId={chargeId} onStarted={() => setChargeId(null)} />}
 
         {tab === "customers" && <Customers onMessage={setMsg} isOwner={isOwner} />}
 
@@ -216,7 +217,7 @@ export default function AdminPage() {
   );
 }
 
-function BookingRow({ b, onSave }: { b: AdminBooking; onSave: (id: string, status: string, final: string) => void }) {
+function BookingRow({ b, onSave, onCharge }: { b: AdminBooking; onSave: (id: string, status: string, final: string) => void; onCharge: (id: string) => void }) {
   const [status, setStatus] = useState(b.status);
   const [final, setFinal] = useState(b.final_total_cents != null ? String(b.final_total_cents / 100) : "");
   const extras = [...b.booking_addons.map((a) => a.services?.name), b.transport?.name].filter(Boolean).join(", ");
@@ -248,9 +249,19 @@ function BookingRow({ b, onSave }: { b: AdminBooking; onSave: (id: string, statu
         <label className="label">Final price ($)
           <input className="input w-28" inputMode="decimal" value={final} onChange={(e) => setFinal(e.target.value)} placeholder={String(b.estimated_total_cents / 100)} />
         </label>
-        <button className="btn-primary min-h-12" onClick={() => onSave(b.id, status, final)}>Save</button>
+        <button
+          className="btn-outline min-h-12"
+          onClick={() => {
+            if (status === "completed" && b.status !== "completed" &&
+              !confirm("Completing here skips the till, so this groom won't appear in the day's takings or the accounts. Use \"Charge at counter\" instead unless it was already paid. Complete anyway?")) return;
+            onSave(b.id, status, final);
+          }}
+        >Save</button>
       </div>
       <div className="flex w-full flex-wrap gap-2.5 border-t border-mint pt-3">
+        {(b.status === "pending" || b.status === "confirmed") && (
+          <button className="btn-primary min-h-11 py-2" onClick={() => onCharge(b.id)}>Charge at counter</button>
+        )}
         {waNumber(b.profiles?.phone) && (
           <a className="pill-off" target="_blank" rel="noreferrer" href={`https://wa.me/${waNumber(b.profiles?.phone)}?text=${encodeURIComponent(customerMessage(b))}`}>
             WhatsApp customer to confirm

@@ -36,7 +36,9 @@ let keySeq = 0;
 const newKey = () => `l${++keySeq}`;
 const dollars = (s: string) => Math.round((parseFloat(s) || 0) * 100);
 
-export function Pos({ onMessage, isOwner }: { onMessage: (m: string) => void; isOwner: boolean }) {
+export function Pos({ onMessage, isOwner, startBookingId, onStarted }: {
+  onMessage: (m: string) => void; isOwner: boolean; startBookingId?: string | null; onStarted?: () => void;
+}) {
   const sb = supabaseBrowser();
   const [services, setServices] = useState<Service[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -166,6 +168,27 @@ export function Pos({ onMessage, isOwner }: { onMessage: (m: string) => void; is
     setPetId("");
     setBookingId("");
   }
+
+  // Opened from the Bookings tab: load that booking (any day) once the price list is in.
+  useEffect(() => {
+    if (!startBookingId || services.length === 0) return;
+    let live = true;
+    sb.from("bookings")
+      .select("id, starts_at, status, customer_id, pet_id, service_id, transport_service_id, pets(name, species, size), profiles(full_name, phone), booking_addons(service_id)")
+      .eq("id", startBookingId).single()
+      .then((res) => {
+        const data = res.data as unknown as TodayBooking | null;
+        const error = res.error;
+        if (!live) return;
+        onStarted?.();
+        if (error || !data) return onMessage(error?.message ?? "Booking not found.");
+        if (!["pending", "confirmed"].includes(data.status)) return onMessage(`This booking is already ${data.status}.`);
+        checkOutBooking(data);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startBookingId, services.length]);
 
   function checkOutBooking(b: TodayBooking) {
     resetSale();
