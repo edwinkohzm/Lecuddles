@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 type Customer = { id: string; full_name: string | null; phone: string | null; email: string; points: number; pets: string | null; created_at: string };
-type LedgerRow = { id: string; delta: number; reason: string; note: string | null; created_at: string };
+type LedgerRow = { id: string; delta: number; reason: string; note: string | null; created_at: string; status: string };
 
 const reasonLabel: Record<string, string> = {
   booking: "Groom",
@@ -15,7 +15,7 @@ const reasonLabel: Record<string, string> = {
   adjustment: "Adjustment",
 };
 
-export function Customers({ onMessage }: { onMessage: (m: string) => void }) {
+export function Customers({ onMessage, isOwner }: { onMessage: (m: string) => void; isOwner: boolean }) {
   const sb = supabaseBrowser();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Customer[] | null>(null);
@@ -39,7 +39,7 @@ export function Customers({ onMessage }: { onMessage: (m: string) => void }) {
 
   const loadLedger = useCallback(
     async (id: string) => {
-      const { data } = await sb.from("loyalty_ledger").select("id, delta, reason, note, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(20);
+      const { data } = await sb.from("loyalty_ledger").select("id, delta, reason, note, created_at, status").eq("customer_id", id).order("created_at", { ascending: false }).limit(20);
       setLedger((data ?? []) as LedgerRow[]);
     },
     [sb],
@@ -78,7 +78,7 @@ export function Customers({ onMessage }: { onMessage: (m: string) => void }) {
     const { data, error } = await sb.rpc("admin_add_store_points", { p_customer_id: selected.id, p_amount_cents: amountCents, p_note: note || null });
     setBusy(false);
     if (error) return onMessage(error.message);
-    onMessage(`Added ${data} points to ${selected.full_name ?? selected.email}.`);
+    onMessage(isOwner ? `Added ${data} points to ${selected.full_name ?? selected.email}.` : `Recorded ${data} points for ${selected.full_name ?? selected.email}. They show as pending until the owner approves.`);
     setAmount("");
     setNote("");
     refreshSelected(selected.id);
@@ -91,7 +91,7 @@ export function Customers({ onMessage }: { onMessage: (m: string) => void }) {
     const { error } = await sb.rpc("admin_adjust_points", { p_customer_id: selected.id, p_points: parseInt(adjust, 10), p_note: adjustNote });
     setBusy(false);
     if (error) return onMessage(error.message);
-    onMessage("Points adjusted.");
+    onMessage(isOwner ? "Points adjusted." : "Correction recorded. It waits for the owner to approve.");
     setAdjust("");
     setAdjustNote("");
     refreshSelected(selected.id);
@@ -167,7 +167,10 @@ export function Customers({ onMessage }: { onMessage: (m: string) => void }) {
                     {new Date(l.created_at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })} · {reasonLabel[l.reason] ?? l.reason}
                     {l.note && l.reason !== "referral" ? ` · ${l.note}` : ""}
                   </span>
-                  <strong className={l.delta < 0 ? "text-ink-soft" : "text-teal"}>{l.delta > 0 ? "+" : ""}{l.delta}</strong>
+                  <span className="flex items-center gap-2">
+                    {l.status !== "approved" && <span className="rounded-full bg-[#fef3c7] px-2 py-0.5 text-xs font-semibold text-[#92400e]">{l.status}</span>}
+                    <strong className={l.status === "rejected" ? "text-ink-soft line-through" : l.delta < 0 ? "text-ink-soft" : "text-teal"}>{l.delta > 0 ? "+" : ""}{l.delta}</strong>
+                  </span>
                 </div>
               ))}
             </div>

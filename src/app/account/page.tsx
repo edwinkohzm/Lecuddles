@@ -34,6 +34,7 @@ export default function AccountPage() {
   const sb = supabaseBrowser();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [points, setPoints] = useState(0);
+  const [pendingPts, setPendingPts] = useState(0);
   const [stamps, setStamps] = useState(0);
   const [settings, setSettings] = useState({ stamps_for_free_reward: 6, stamp_reward_name: "Free milk spa", referral_points: 100 });
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -49,7 +50,7 @@ export default function AccountPage() {
   const load = useCallback(async (uid: string) => {
     const [p, pts, st, ls, b, o, r, rd, pe] = await Promise.all([
       sb.from("profiles").select("full_name, phone, referral_code, role").eq("id", uid).maybeSingle(),
-      sb.from("my_points").select("points").eq("customer_id", uid).maybeSingle(),
+      sb.from("my_points").select("points, pending_points").eq("customer_id", uid).maybeSingle(),
       sb.from("my_stamps").select("completed_grooms").eq("customer_id", uid).maybeSingle(),
       sb.from("loyalty_settings").select("stamps_for_free_reward, stamp_reward_name, referral_points").eq("id", 1).maybeSingle(),
       sb.from("bookings").select("id, starts_at, status, estimated_total_cents, final_total_cents, pets(name), service:services!bookings_service_id_fkey(name)").eq("customer_id", uid).order("starts_at", { ascending: false }),
@@ -60,6 +61,7 @@ export default function AccountPage() {
     ]);
     setProfile(p.data as Profile);
     setPoints(pts.data?.points ?? 0);
+    setPendingPts(pts.data?.pending_points ?? 0);
     setStamps(st.data?.completed_grooms ?? 0);
     if (ls.data) setSettings(ls.data);
     setBookings((b.data ?? []) as unknown as Booking[]);
@@ -120,7 +122,7 @@ export default function AccountPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="text-5xl">Hi{profile.full_name ? ` ${profile.full_name.split(" ")[0]}` : ""}!</h1>
           <div className="flex flex-wrap gap-3">
-            {profile.role === "admin" && <Link href="/admin" className="btn-outline">Salon admin</Link>}
+            {["staff", "owner", "admin"].includes(profile.role) && <Link href="/admin" className="btn-outline">Salon admin</Link>}
             <button className="btn-outline" onClick={async () => { await sb.auth.signOut(); router.push("/"); router.refresh(); }}>Log out</button>
           </div>
         </div>
@@ -130,6 +132,7 @@ export default function AccountPage() {
           <div className="flex flex-col gap-3 rounded-3xl bg-teal p-6 text-white">
             <span className="text-sm font-semibold tracking-widest text-mint-line uppercase">Cuddle Points</span>
             <span className="font-display text-6xl leading-none">{points}</span>
+            {pendingPts > 0 && <span className="text-sm text-mint">+{pendingPts} pending, added once the salon confirms</span>}
             <div className="h-2.5 rounded-full bg-teal-dark"><div className="h-2.5 rounded-full bg-teal-light" style={{ width: `${pct}%` }} /></div>
             <span className="text-[15px] text-mint">{next ? `${next.cost_points - points} points to ${next.name.toLowerCase()}` : "You can redeem any reward"}</span>
           </div>

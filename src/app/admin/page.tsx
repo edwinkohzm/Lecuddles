@@ -8,6 +8,19 @@ import { money, sgDate, sgTime, sizeLabel } from "@/lib/format";
 import { PetAvatar, ageLabel, birthdayLabel } from "@/components/PetAvatar";
 import { OpeningTimes } from "./OpeningTimes";
 import { Customers } from "./Customers";
+import { Approvals } from "./Approvals";
+import { Team } from "./Team";
+
+type Tab = "bookings" | "customers" | "approvals" | "times" | "team" | "orders" | "rewards";
+const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
+  { id: "bookings", label: "Bookings" },
+  { id: "customers", label: "Customers and points" },
+  { id: "approvals", label: "Daily approvals", ownerOnly: true },
+  { id: "orders", label: "Shop orders" },
+  { id: "rewards", label: "Reward codes" },
+  { id: "times", label: "Opening times", ownerOnly: true },
+  { id: "team", label: "Team", ownerOnly: true },
+];
 
 type AdminBooking = {
   id: string; starts_at: string; status: string; notes: string | null;
@@ -30,8 +43,10 @@ const ORDER_STATUSES = ["pending", "paid", "fulfilled", "cancelled"];
 export default function AdminPage() {
   const user = useUser();
   const sb = supabaseBrowser();
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [tab, setTab] = useState<"bookings" | "customers" | "times" | "orders" | "rewards">("bookings");
+  const [role, setRole] = useState<string | null | undefined>(undefined);
+  const isAdmin = role === "staff" || role === "owner";
+  const isOwner = role === "owner";
+  const [tab, setTab] = useState<Tab>("bookings");
   const [day, setDay] = useState(sgDate(0));
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -40,7 +55,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!user) return;
-    sb.rpc("is_admin").then(({ data }) => setIsAdmin(!!data));
+    sb.rpc("my_role").then(({ data }: { data: string | null }) => setRole(data ?? null));
   }, [user, sb]);
 
   const loadBookings = useCallback(async () => {
@@ -102,7 +117,7 @@ export default function AdminPage() {
     setCode("");
   }
 
-  if (user === undefined || (user && isAdmin === null)) return <div className="container-lc py-20 text-ink-soft">Loading…</div>;
+  if (user === undefined || (user && role === undefined)) return <div className="container-lc py-20 text-ink-soft">Loading…</div>;
   if (!user || !isAdmin) {
     return (
       <div className="container-lc flex max-w-xl flex-col gap-4 py-20">
@@ -116,11 +131,14 @@ export default function AdminPage() {
   return (
     <div className="bg-mint">
       <div className="container-lc flex flex-col gap-6 py-12">
-        <h1 className="text-5xl">Salon admin</h1>
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h1 className="text-5xl">Salon admin</h1>
+          <span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-teal">{isOwner ? "Owner" : "Staff"}</span>
+        </div>
         <div className="flex flex-wrap gap-2.5">
-          {(["bookings", "customers", "times", "orders", "rewards"] as const).map((t) => (
+          {TABS.filter((t) => isOwner || !t.ownerOnly).map(({ id: t, label }) => (
             <button key={t} className={tab === t ? "pill-on" : "pill-off"} onClick={() => { setTab(t); setMsg(""); }}>
-              {t === "bookings" ? "Bookings" : t === "customers" ? "Customers and points" : t === "times" ? "Opening times" : t === "orders" ? "Shop orders" : "Reward codes"}
+              {label}
             </button>
           ))}
         </div>
@@ -142,9 +160,13 @@ export default function AdminPage() {
           </div>
         )}
 
-        {tab === "customers" && <Customers onMessage={setMsg} />}
+        {tab === "customers" && <Customers onMessage={setMsg} isOwner={isOwner} />}
 
-        {tab === "times" && <OpeningTimes onMessage={setMsg} />}
+        {isOwner && tab === "approvals" && <Approvals onMessage={setMsg} />}
+
+        {isOwner && tab === "times" && <OpeningTimes onMessage={setMsg} />}
+
+        {isOwner && tab === "team" && <Team onMessage={setMsg} myId={user.id} />}
 
         {tab === "orders" && (
           <div className="flex flex-col gap-4">

@@ -16,7 +16,7 @@ Website, booking portal, shop and Cuddle Rewards loyalty programme for Le Cuddle
 | `/shop`, `/shop/[slug]`, `/cart` | Shop with categories, cart and checkout (collect or delivery) |
 | `/rewards` | How Cuddle Rewards works and what points buy |
 | `/account` | Points, stamp card, referral code, bookings (cancel), orders, reward codes, pets, details |
-| `/admin` | Staff only: day's bookings (status and final price), shop orders, reward code check |
+| `/admin` | Staff and owner tools (see Roles below) |
 | `/login` | Sign up / log in (email and password, optional referral code) |
 
 ## Database
@@ -41,12 +41,29 @@ Row level security is on for every table: customers see only their own data, the
 - **Products:** the products are samples. Replace names, prices, stock and add `image_url` in the `products` table.
 - **Rewards:** the points values are a starting proposal. Adjust `rewards` and `loyalty_settings`.
 - **Contact details:** replace the `[SALON ADDRESS]`, `[OPENING HOURS]`, `[EMAIL]` placeholders in `src/components/Footer.tsx` and the cancellation notice in `src/app/policies/page.tsx`.
-- **Make staff admins:** run in the Supabase SQL editor after they sign up:
+- **Staff and owner access:** the owner gives access from **Admin, Team** (the person signs up on the site first). To set the very first owner, run in the Supabase SQL editor:
 
   ```sql
-  update public.profiles set role = 'admin'
-  where id = (select id from auth.users where email = 'staff@example.com');
+  update public.profiles set role = 'owner'
+  where id = (select id from auth.users where email = 'owner@example.com');
   ```
+
+### Roles
+
+| | Staff | Owner |
+|---|---|---|
+| Bookings: view, status, final price, WhatsApp | Yes | Yes |
+| Customers: search, in-store points, corrections | Yes (wait for approval) | Yes (approved straight away) |
+| Shop orders, reward codes | Yes | Yes |
+| Daily approvals | | Yes |
+| Opening times, holidays | | Yes |
+| Team access | | Yes |
+
+Points created by staff (in-store sales, corrections, completed grooms, paid orders, referral bonuses) are **pending** until the owner approves them in **Daily approvals**. Customers see pending points but can't spend them.
+
+### Booking alerts
+
+New and cancelled bookings are sent to Telegram by the database (`notify_booking`). The bot token is stored in Supabase Vault as `telegram_bot_token`; the chat is `notification_settings.telegram_chat_id`.
 
 ## Running locally
 
