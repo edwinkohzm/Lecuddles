@@ -7,7 +7,7 @@ export default function Policies() {
     "Full and basic grooming do not include dematting.",
     "If your pet's coat is matted and you want to keep the length, a dematting charge applies.",
     "Prices marked \"from\" depend on coat condition and size. Your groomer confirms the final price before starting.",
-    "Please cancel or reschedule at least [X] hours before your appointment.",
+    "Need to cancel or reschedule? Do it from your account, or call us on 6448 0466.",
   ];
   return (
     <div className="container-lc flex max-w-3xl flex-col gap-6 py-14">

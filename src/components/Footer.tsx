@@ -1,5 +1,15 @@
 import Link from "next/link";
 
+export const SALON = {
+  name: "LeCuddles",
+  place: "Eastwood Centre",
+  address: "20 Eastwood Rd, Singapore 486442",
+  phone: "6448 0466",
+  phoneHref: "tel:+6564480466",
+  hours: "Open until 8pm",
+  mapsUrl: "https://www.google.com/maps/search/?api=1&query=LeCuddles%2C%2020%20Eastwood%20Rd%2C%20Singapore%20486442",
+};
+
 export function Footer() {
   const wa = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
   return (
@@ -11,19 +21,22 @@ export function Footer() {
         </div>
         <div className="flex flex-col gap-2 text-[15px]">
           <span className="font-semibold text-white">Visit</span>
-          <span>[SALON ADDRESS]</span>
-          <span>[OPENING HOURS]</span>
+          <span>{SALON.place}</span>
+          <a className="text-mint underline-offset-4 hover:underline" href={SALON.mapsUrl} target="_blank" rel="noreferrer">
+            {SALON.address}
+          </a>
+          <span>{SALON.hours}</span>
         </div>
         <div className="flex flex-col gap-2 text-[15px]">
           <span className="font-semibold text-white">Contact</span>
-          {wa ? (
+          <a className="text-mint underline-offset-4 hover:underline" href={SALON.phoneHref}>
+            Call {SALON.phone}
+          </a>
+          {wa && (
             <a className="text-mint underline-offset-4 hover:underline" href={`https://wa.me/${wa}`}>
               WhatsApp us
             </a>
-          ) : (
-            <span>[WHATSAPP NUMBER]</span>
           )}
-          <span>[EMAIL]</span>
         </div>
         <div className="flex flex-col gap-2 text-[15px]">
           <span className="font-semibold text-white">Info</span>

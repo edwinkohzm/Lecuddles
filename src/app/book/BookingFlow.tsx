@@ -28,6 +28,7 @@ export function BookingFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [doneId, setDoneId] = useState("");
+  const [booked, setBooked] = useState<{ pet: string; service: string; at: string } | null>(null);
 
   useEffect(() => {
     sb.from("services")
@@ -53,7 +54,7 @@ export function BookingFlow() {
     setSlots(null);
     setSlot("");
     sb.rpc("available_slots", { p_day: day }).then(({ data }) => setSlots((data ?? []) as Slot[]));
-  }, [day, sb, doneId]);
+  }, [day, sb]);
 
   const pet = pets.find((p) => p.id === petId);
   const size = pet?.species === "dog" ? pet.size : null;
@@ -93,6 +94,7 @@ export function BookingFlow() {
     });
     setBusy(false);
     if (error) return setError(error.message);
+    setBooked({ pet: pet?.name ?? "", service: main?.name ?? "", at: slot });
     setDoneId(data as string);
   }
 
@@ -109,13 +111,13 @@ export function BookingFlow() {
       </div>
     );
   }
-  if (doneId) {
+  if (doneId && booked) {
+    const date = new Date(booked.at).toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "long", day: "numeric", month: "long" });
     return (
       <div className="container-lc flex max-w-xl flex-col gap-4 py-20">
         <h1 className="text-4xl">You&apos;re booked!</h1>
         <p className="text-lg text-ink-soft">
-          {pet?.name}&apos;s {main?.name.toLowerCase()} is booked for {new Date(slot).toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "long", day: "numeric", month: "long" })} at {sgTime(slot)}.
-          We&apos;ll confirm by WhatsApp.
+          {booked.pet}&apos;s {booked.service.toLowerCase()} is booked for {date} at {sgTime(booked.at)}. We&apos;ll confirm by WhatsApp.
         </p>
         <Link href="/account" className="btn-primary self-start">View my bookings</Link>
       </div>

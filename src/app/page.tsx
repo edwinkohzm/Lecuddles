@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/Logo";
+import { SALON } from "@/components/Footer";
 import { ProductCard } from "@/components/ProductCard";
 import { getProducts, getServices, getLoyaltySettings } from "@/lib/catalogue";
 import { priceLabel } from "@/lib/format";
@@ -94,6 +95,19 @@ export default async function Home() {
           {products.slice(0, 4).map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
+        </div>
+      </section>
+      <section className="container-lc pt-16">
+        <div className="flex flex-wrap items-center justify-between gap-6 rounded-[40px] bg-mint p-8 sm:p-12">
+          <div className="flex flex-col gap-2">
+            <span className="eyebrow">Visit us</span>
+            <h2 className="text-4xl">{SALON.place}</h2>
+            <p className="text-lg text-ink-soft">{SALON.address} · {SALON.hours}</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a href={SALON.mapsUrl} target="_blank" rel="noreferrer" className="btn-primary">Get directions</a>
+            <a href={SALON.phoneHref} className="btn-outline">Call {SALON.phone}</a>
+          </div>
         </div>
       </section>
     </>
