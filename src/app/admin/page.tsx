@@ -7,6 +7,7 @@ import { useUser } from "@/lib/useUser";
 import { money, sgDate, sgTime, sizeLabel } from "@/lib/format";
 import { PetAvatar, ageLabel, birthdayLabel } from "@/components/PetAvatar";
 import { OpeningTimes } from "./OpeningTimes";
+import { Customers } from "./Customers";
 
 type AdminBooking = {
   id: string; starts_at: string; status: string; notes: string | null;
@@ -30,7 +31,7 @@ export default function AdminPage() {
   const user = useUser();
   const sb = supabaseBrowser();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [tab, setTab] = useState<"bookings" | "times" | "orders" | "rewards">("bookings");
+  const [tab, setTab] = useState<"bookings" | "customers" | "times" | "orders" | "rewards">("bookings");
   const [day, setDay] = useState(sgDate(0));
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -117,9 +118,9 @@ export default function AdminPage() {
       <div className="container-lc flex flex-col gap-6 py-12">
         <h1 className="text-5xl">Salon admin</h1>
         <div className="flex flex-wrap gap-2.5">
-          {(["bookings", "times", "orders", "rewards"] as const).map((t) => (
+          {(["bookings", "customers", "times", "orders", "rewards"] as const).map((t) => (
             <button key={t} className={tab === t ? "pill-on" : "pill-off"} onClick={() => { setTab(t); setMsg(""); }}>
-              {t === "bookings" ? "Bookings" : t === "times" ? "Opening times" : t === "orders" ? "Shop orders" : "Reward codes"}
+              {t === "bookings" ? "Bookings" : t === "customers" ? "Customers and points" : t === "times" ? "Opening times" : t === "orders" ? "Shop orders" : "Reward codes"}
             </button>
           ))}
         </div>
@@ -140,6 +141,8 @@ export default function AdminPage() {
             ))}
           </div>
         )}
+
+        {tab === "customers" && <Customers onMessage={setMsg} />}
 
         {tab === "times" && <OpeningTimes onMessage={setMsg} />}
 
