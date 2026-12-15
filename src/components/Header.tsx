@@ -10,6 +10,7 @@ import { useUser } from "@/lib/useUser";
 
 const nav = [
   { href: "/services", label: "Prices" },
+  { href: "/gallery", label: "Gallery" },
   { href: "/shop", label: "Shop" },
   { href: "/rewards", label: "Cuddle Rewards" },
 ];

@@ -43,6 +43,7 @@ export function Footer() {
           <Link className="text-mint hover:underline" href="/policies">Grooming terms</Link>
           <Link className="text-mint hover:underline" href="/rewards">Cuddle Rewards</Link>
           <Link className="text-mint hover:underline" href="/services">Price list</Link>
+          <Link className="text-mint hover:underline" href="/gallery">Gallery</Link>
         </div>
       </div>
       <div className="border-t border-teal-dark py-5 text-center text-sm text-teal-light">
