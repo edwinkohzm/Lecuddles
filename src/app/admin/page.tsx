@@ -9,15 +9,17 @@ import { PetAvatar, ageLabel, birthdayLabel } from "@/components/PetAvatar";
 import { OpeningTimes } from "./OpeningTimes";
 import { Customers } from "./Customers";
 import { Approvals } from "./Approvals";
+import { Accounts } from "./Accounts";
 import { Team } from "./Team";
 import { Pos } from "./Pos";
 
-type Tab = "pos" | "bookings" | "customers" | "approvals" | "times" | "team" | "orders" | "rewards";
+type Tab = "pos" | "bookings" | "customers" | "approvals" | "accounts" | "times" | "team" | "orders" | "rewards";
 const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
   { id: "pos", label: "Point of sale" },
   { id: "bookings", label: "Bookings" },
   { id: "customers", label: "Customers and points" },
   { id: "approvals", label: "Daily approvals", ownerOnly: true },
+  { id: "accounts", label: "Accounts", ownerOnly: true },
   { id: "orders", label: "Shop orders" },
   { id: "rewards", label: "Reward codes" },
   { id: "times", label: "Opening times", ownerOnly: true },
@@ -34,7 +36,7 @@ type AdminBooking = {
   booking_addons: { services: { name: string } | null }[];
 };
 type AdminOrder = {
-  id: string; created_at: string; status: string; fulfilment: string; delivery_address: string | null; total_cents: number;
+  id: string; created_at: string; status: string; payment_method: string | null; fulfilment: string; delivery_address: string | null; total_cents: number;
   profiles: { full_name: string | null; phone: string | null } | null;
   order_items: { quantity: number; products: { name: string } | null }[];
 };
@@ -78,7 +80,7 @@ export default function AdminPage() {
   const loadOrders = useCallback(async () => {
     const { data, error } = await sb
       .from("orders")
-      .select("id, created_at, status, fulfilment, delivery_address, total_cents, profiles(full_name, phone), order_items(quantity, products(name))")
+      .select("id, created_at, status, payment_method, fulfilment, delivery_address, total_cents, profiles(full_name, phone), order_items(quantity, products(name))")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) setMsg(error.message);
@@ -99,8 +101,8 @@ export default function AdminPage() {
     loadBookings();
   }
 
-  async function updateOrder(id: string, status: string) {
-    const { error } = await sb.from("orders").update({ status }).eq("id", id);
+  async function updateOrder(id: string, change: { status?: string; payment_method?: string | null }) {
+    const { error } = await sb.from("orders").update(change).eq("id", id);
     setMsg(error ? error.message : "Order updated.");
     loadOrders();
   }
@@ -167,6 +169,7 @@ export default function AdminPage() {
         {tab === "customers" && <Customers onMessage={setMsg} isOwner={isOwner} />}
 
         {isOwner && tab === "approvals" && <Approvals onMessage={setMsg} />}
+        {isOwner && tab === "accounts" && <Accounts onMessage={setMsg} />}
 
         {isOwner && tab === "times" && <OpeningTimes onMessage={setMsg} />}
 
@@ -183,9 +186,19 @@ export default function AdminPage() {
                   <span className="text-sm">{o.order_items.map((i) => `${i.quantity} × ${i.products?.name}`).join(", ")}</span>
                   <span className="text-sm text-ink-soft">{o.fulfilment === "collect" ? "Collect at next groom" : `Deliver to: ${o.delivery_address}`}</span>
                 </div>
-                <select className="input w-auto" value={o.status} onChange={(e) => updateOrder(o.id, e.target.value)} aria-label="Order status">
-                  {ORDER_STATUSES.map((s) => <option key={s}>{s}</option>)}
-                </select>
+                <div className="flex flex-col items-end gap-2">
+                  <select className="input w-auto" value={o.status} onChange={(e) => updateOrder(o.id, { status: e.target.value })} aria-label="Order status">
+                    {ORDER_STATUSES.map((s) => <option key={s}>{s}</option>)}
+                  </select>
+                  <select className="input w-auto" value={o.payment_method ?? ""} onChange={(e) => updateOrder(o.id, { payment_method: e.target.value || null })} aria-label="Paid by">
+                    <option value="">Paid by…</option>
+                    <option value="cash">Cash</option>
+                    <option value="paynow">PayNow</option>
+                  </select>
+                  {(o.status === "paid" || o.status === "fulfilled") && !o.payment_method && (
+                    <span className="text-sm font-semibold text-[#92400e]">Choose how it was paid, for the accounts</span>
+                  )}
+                </div>
               </div>
             ))}
           </div>

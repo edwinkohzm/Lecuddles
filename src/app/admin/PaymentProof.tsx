@@ -17,11 +17,11 @@ export async function uploadProof(saleId: string, createdAt: string, file: File)
   return path;
 }
 
-export function ViewProof({ path, label = "View transfer photo" }: { path: string; label?: string }) {
+export function ViewProof({ path, label = "View transfer photo", bucket = "payment-proofs" }: { path: string; label?: string; bucket?: string }) {
   const [busy, setBusy] = useState(false);
   async function open() {
     setBusy(true);
-    const { data, error } = await supabaseBrowser().storage.from("payment-proofs").createSignedUrl(path, 300);
+    const { data, error } = await supabaseBrowser().storage.from(bucket).createSignedUrl(path, 300);
     setBusy(false);
     if (error || !data) return alert("Couldn't open the photo.");
     window.open(data.signedUrl, "_blank", "noopener");
