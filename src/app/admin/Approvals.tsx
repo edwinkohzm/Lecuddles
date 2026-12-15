@@ -10,6 +10,10 @@ type Tx = {
   staff_name: string | null; reviewed_by_name: string | null;
 };
 type PendingDay = { day: string; pending: number };
+type Close = {
+  day: string; sales_count: number; expected_cash_cents: number; counted_cash_cents: number; paynow_cents: number;
+  notes: string | null; status: string; closed_at: string;
+};
 
 const kind: Record<string, string> = {
   booking: "Groom",
@@ -33,13 +37,22 @@ export function Approvals({ onMessage }: { onMessage: (m: string) => void }) {
   const [rows, setRows] = useState<Tx[] | null>(null);
   const [pendingDays, setPendingDays] = useState<PendingDay[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
+  const [close, setClose] = useState<Close | null>(null);
+  const [pendingCloses, setPendingCloses] = useState<string[]>([]);
+  const [posTotal, setPosTotal] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [{ data, error }, { data: pd }] = await Promise.all([
+    const [{ data, error }, { data: pd }, { data: cl }, { data: pc }, { data: tot }] = await Promise.all([
       sb.rpc("owner_day_transactions", { p_day: day }),
       sb.rpc("owner_pending_days"),
+      sb.from("day_closes").select("day, sales_count, expected_cash_cents, counted_cash_cents, paynow_cents, notes, status, closed_at").eq("day", day).maybeSingle(),
+      sb.from("day_closes").select("day").eq("status", "pending").order("day", { ascending: false }),
+      sb.rpc("pos_day_totals", { p_day: day }),
     ]);
+    setClose((cl ?? null) as Close | null);
+    setPendingCloses(((pc ?? []) as { day: string }[]).map((x) => x.day));
+    setPosTotal(tot?.[0]?.total_cents ?? 0);
     if (error) onMessage(error.message);
     setRows((data ?? []) as Tx[]);
     setPendingDays((pd ?? []) as PendingDay[]);
@@ -50,6 +63,12 @@ export function Approvals({ onMessage }: { onMessage: (m: string) => void }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
+
+  async function approveClose() {
+    const { error } = await sb.rpc("owner_approve_close", { p_day: day });
+    onMessage(error ? error.message : "Day closing approved.");
+    load();
+  }
 
   async function review(ids: string[], approve: boolean) {
     if (!ids.length) return;
@@ -68,9 +87,20 @@ export function Approvals({ onMessage }: { onMessage: (m: string) => void }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {pendingCloses.length > 0 && (
+        <div className="card flex flex-col gap-3 border-[#fcd34d] bg-[#fffbeb]">
+          <span className="font-semibold">Day closings to approve</span>
+          <div className="flex flex-wrap gap-2.5">
+            {pendingCloses.map((d) => (
+              <button key={d} className={d === day ? "pill-on" : "pill-off"} onClick={() => setDay(d)}>{dayLabel(d)}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {pendingDays.length > 0 && (
         <div className="card flex flex-col gap-3 border-[#fcd34d] bg-[#fffbeb]">
-          <span className="font-semibold">Waiting for your approval</span>
+          <span className="font-semibold">Points waiting for your approval</span>
           <div className="flex flex-wrap gap-2.5">
             {pendingDays.map((d) => (
               <button key={d.day} className={d.day === day ? "pill-on" : "pill-off"} onClick={() => setDay(d.day)}>
@@ -89,7 +119,7 @@ export function Approvals({ onMessage }: { onMessage: (m: string) => void }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { t: "Grooms completed", v: money(sum("booking")), s: `${count("booking")} grooms` },
-          { t: "In-store sales", v: money(sum("in_store")), s: `${count("in_store")} sales` },
+          { t: "Counter sales (POS)", v: money(posTotal), s: close ? `${close.sales_count} sales` : "Day not closed yet" },
           { t: "Online shop", v: money(sum("order")), s: `${count("order")} orders paid` },
           { t: "Points to approve", v: String(pendingPoints), s: `${pending.length} entries` },
         ].map((c) => (
@@ -102,8 +132,40 @@ export function Approvals({ onMessage }: { onMessage: (m: string) => void }) {
       </div>
 
       <div className="card flex flex-col gap-3">
+        <h2 className="text-2xl">Day closing</h2>
+        {!close ? (
+          <p className="text-ink-soft">Staff haven&apos;t closed this day yet (POS, Close the day).</p>
+        ) : (
+          <>
+            <div className="grid gap-2 text-[15px] sm:grid-cols-4">
+              <span>Sales: <strong>{close.sales_count}</strong></span>
+              <span>PayNow: <strong>{money(close.paynow_cents)}</strong></span>
+              <span>Cash expected: <strong>{money(close.expected_cash_cents)}</strong></span>
+              <span>Cash counted: <strong>{money(close.counted_cash_cents)}</strong></span>
+            </div>
+            {close.counted_cash_cents !== close.expected_cash_cents ? (
+              <p className="font-semibold text-[#9f1239]">
+                Cash is {close.counted_cash_cents > close.expected_cash_cents ? "over" : "short"} by {money(Math.abs(close.counted_cash_cents - close.expected_cash_cents))}
+              </p>
+            ) : (
+              <p className="font-semibold text-teal">Cash matches the sales.</p>
+            )}
+            {close.notes && <p className="text-sm">Staff note: {close.notes}</p>}
+            {posTotal !== close.expected_cash_cents + close.paynow_cents && (
+              <p className="text-sm text-[#92400e]">Sales have changed since staff closed the day (for example a void). Ask staff to close it again.</p>
+            )}
+            {close.status === "approved" ? (
+              <span className="self-start rounded-full bg-mint px-3 py-1 text-sm font-semibold text-teal">Approved</span>
+            ) : (
+              <button className="btn-primary self-start" onClick={approveClose}>Approve day closing</button>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="card flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl">{dayLabel(day)}</h2>
+          <h2 className="text-2xl">Points · {dayLabel(day)}</h2>
           <div className="flex flex-wrap gap-2.5">
             <button className="btn-primary min-h-11 py-2 text-sm" disabled={busy || !pending.length} onClick={() => review(pending.map((p) => p.id), true)}>
               Approve all ({pending.length})

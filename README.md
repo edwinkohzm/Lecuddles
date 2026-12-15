@@ -52,10 +52,12 @@ Row level security is on for every table: customers see only their own data, the
 
 | | Staff | Owner |
 |---|---|---|
+| Point of sale: ring up sales (cash, PayNow), receipts, close the day | Yes | Yes |
+| Void a sale | | Yes |
 | Bookings: view, status, final price, WhatsApp | Yes | Yes |
 | Customers: search, in-store points, corrections | Yes (wait for approval) | Yes (approved straight away) |
 | Shop orders, reward codes | Yes | Yes |
-| Daily approvals | | Yes |
+| Daily approvals (day closings and points) | | Yes |
 | Opening times, holidays | | Yes |
 | Team access | | Yes |
 

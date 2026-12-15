@@ -10,9 +10,11 @@ import { OpeningTimes } from "./OpeningTimes";
 import { Customers } from "./Customers";
 import { Approvals } from "./Approvals";
 import { Team } from "./Team";
+import { Pos } from "./Pos";
 
-type Tab = "bookings" | "customers" | "approvals" | "times" | "team" | "orders" | "rewards";
+type Tab = "pos" | "bookings" | "customers" | "approvals" | "times" | "team" | "orders" | "rewards";
 const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
+  { id: "pos", label: "Point of sale" },
   { id: "bookings", label: "Bookings" },
   { id: "customers", label: "Customers and points" },
   { id: "approvals", label: "Daily approvals", ownerOnly: true },
@@ -159,6 +161,8 @@ export default function AdminPage() {
             ))}
           </div>
         )}
+
+        {tab === "pos" && <Pos onMessage={setMsg} isOwner={isOwner} />}
 
         {tab === "customers" && <Customers onMessage={setMsg} isOwner={isOwner} />}
 
