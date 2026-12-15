@@ -10,6 +10,7 @@ type Settings = {
   closed_weekdays: number[];
   booking_window_days: number;
   weekend_surcharge_cents: number;
+  groom_interval_weeks: number;
 };
 type Closure = { day: string; reason: string | null };
 
@@ -30,7 +31,7 @@ export function OpeningTimes({ onMessage }: { onMessage: (m: string) => void }) 
 
   const load = useCallback(async () => {
     const [{ data: st }, { data: cl }] = await Promise.all([
-      sb.from("salon_settings").select("slot_times, capacity_per_slot, closed_weekdays, booking_window_days, weekend_surcharge_cents").eq("id", 1).single(),
+      sb.from("salon_settings").select("slot_times, capacity_per_slot, closed_weekdays, booking_window_days, weekend_surcharge_cents, groom_interval_weeks").eq("id", 1).single(),
       sb.from("closures").select("day, reason").gte("day", sgDate(0)).order("day"),
     ]);
     if (st) setS({ ...st, slot_times: (st.slot_times as string[]).map((t) => t.slice(0, 5)).sort() });
@@ -63,6 +64,7 @@ export function OpeningTimes({ onMessage }: { onMessage: (m: string) => void }) 
         closed_weekdays: s!.closed_weekdays,
         booking_window_days: s!.booking_window_days,
         weekend_surcharge_cents: s!.weekend_surcharge_cents,
+        groom_interval_weeks: s!.groom_interval_weeks,
       })
       .eq("id", 1);
     setBusy(false);
@@ -133,6 +135,10 @@ export function OpeningTimes({ onMessage }: { onMessage: (m: string) => void }) 
           <label className="label">
             Bookable days ahead
             <input type="number" min={1} max={180} className="input" value={s.booking_window_days} onChange={(e) => update({ booking_window_days: Math.max(1, Number(e.target.value)) })} />
+          </label>
+          <label className="label">
+            Remind customers after (weeks)
+            <input type="number" min={1} max={26} className="input" value={s.groom_interval_weeks} onChange={(e) => update({ groom_interval_weeks: Math.min(26, Math.max(1, Number(e.target.value))) })} />
           </label>
           <label className="label">
             Weekend surcharge ($)

@@ -46,7 +46,8 @@ export function BookingFlow() {
     sb.from("pets").select("*").eq("owner_id", user.id).order("created_at").then(({ data }) => {
       const list = (data ?? []) as Pet[];
       setPets(list);
-      if (list.length && !petId) setPetId(list[0].id);
+      const wanted = new URLSearchParams(window.location.search).get("pet");
+      if (list.length && !petId) setPetId(list.find((x) => x.id === wanted)?.id ?? list[0].id);
       if (!list.length) setAddingPet(true);
     });
   }, [user, sb]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useUser } from "@/lib/useUser";
-import { money, sgDateTime, sizeLabel } from "@/lib/format";
+import { money, sgDate, sgDateTime, sizeLabel } from "@/lib/format";
 import type { Pet, Reward } from "@/lib/types";
 import { PetForm } from "@/components/PetForm";
 import { PetAvatar, ageLabel, birthdayLabel } from "@/components/PetAvatar";
+
+type PetDue = { pet_id: string; last_groom: string; due_on: string; next_booking: string | null };
 
 type Booking = {
   id: string; starts_at: string; status: string; estimated_total_cents: number; final_total_cents: number | null;
@@ -42,13 +44,14 @@ export default function AccountPage() {
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [redemptions, setRedemptions] = useState<Redemption[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
+  const [due, setDue] = useState<Record<string, PetDue>>({});
   const [addingPet, setAddingPet] = useState(false);
   const [editingPet, setEditingPet] = useState("");
   const [msg, setMsg] = useState("");
   const [now, setNow] = useState(0);
 
   const load = useCallback(async (uid: string) => {
-    const [p, pts, st, ls, b, o, r, rd, pe] = await Promise.all([
+    const [p, pts, st, ls, b, o, r, rd, pe, due] = await Promise.all([
       sb.from("profiles").select("full_name, phone, referral_code, role").eq("id", uid).maybeSingle(),
       sb.from("my_points").select("points, pending_points").eq("customer_id", uid).maybeSingle(),
       sb.from("my_stamps").select("completed_grooms").eq("customer_id", uid).maybeSingle(),
@@ -58,6 +61,7 @@ export default function AccountPage() {
       sb.from("rewards").select("id, name, description, cost_points").order("sort_order"),
       sb.from("reward_redemptions").select("id, code, used_at, created_at, rewards(name)").eq("customer_id", uid).order("created_at", { ascending: false }),
       sb.from("pets").select("*").eq("owner_id", uid).order("created_at"),
+      sb.rpc("my_pets_due"),
     ]);
     setProfile(p.data as Profile);
     setPoints(pts.data?.points ?? 0);
@@ -69,6 +73,7 @@ export default function AccountPage() {
     setRewards((r.data ?? []) as Reward[]);
     setRedemptions((rd.data ?? []) as unknown as Redemption[]);
     setPets((pe.data ?? []) as Pet[]);
+    setDue(Object.fromEntries(((due.data ?? []) as PetDue[]).map((d) => [d.pet_id, d])));
     setNow(Date.now());
   }, [sb]);
 
@@ -233,6 +238,11 @@ export default function AccountPage() {
                         {[p.breed, p.species === "dog" && p.size ? sizeLabel[p.size].toLowerCase() : p.species, ageLabel(p.birthday)].filter(Boolean).join(" · ")}
                       </span>
                       {p.birthday && <span className="text-sm text-teal">Birthday {birthdayLabel(p.birthday)}</span>}
+                      {due[p.id] && !due[p.id].next_booking && due[p.id].due_on <= sgDate(7) && (
+                        <Link href={`/book?pet=${p.id}`} className="mt-1 self-start rounded-full bg-[#fef3c7] px-3 py-1 text-sm font-semibold text-[#92400e]">
+                          {due[p.id].due_on <= sgDate(0) ? "Due for a groom" : "Groom due soon"} · Book now
+                        </Link>
+                      )}
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <button className="text-sm font-semibold text-teal underline" onClick={() => setEditingPet(p.id)}>Edit</button>
