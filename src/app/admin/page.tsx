@@ -1,0 +1,199 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { useUser } from "@/lib/useUser";
+import { money, sgDate, sgTime, sizeLabel } from "@/lib/format";
+
+type AdminBooking = {
+  id: string; starts_at: string; status: string; notes: string | null;
+  estimated_total_cents: number; final_total_cents: number | null;
+  pets: { name: string; species: string; size: "small" | "medium" | "large" | null; breed: string | null; is_anxious_or_aggressive: boolean; notes: string | null } | null;
+  profiles: { full_name: string | null; phone: string | null } | null;
+  service: { name: string } | null;
+  transport: { name: string } | null;
+  booking_addons: { services: { name: string } | null }[];
+};
+type AdminOrder = {
+  id: string; created_at: string; status: string; fulfilment: string; delivery_address: string | null; total_cents: number;
+  profiles: { full_name: string | null; phone: string | null } | null;
+  order_items: { quantity: number; products: { name: string } | null }[];
+};
+
+const BOOKING_STATUSES = ["pending", "confirmed", "completed", "cancelled", "no_show"];
+const ORDER_STATUSES = ["pending", "paid", "fulfilled", "cancelled"];
+
+export default function AdminPage() {
+  const user = useUser();
+  const sb = supabaseBrowser();
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [tab, setTab] = useState<"bookings" | "orders" | "rewards">("bookings");
+  const [day, setDay] = useState(sgDate(0));
+  const [bookings, setBookings] = useState<AdminBooking[]>([]);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [code, setCode] = useState("");
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    if (!user) return;
+    sb.rpc("is_admin").then(({ data }) => setIsAdmin(!!data));
+  }, [user, sb]);
+
+  const loadBookings = useCallback(async () => {
+    const start = new Date(`${day}T00:00:00+08:00`).toISOString();
+    const end = new Date(`${day}T23:59:59+08:00`).toISOString();
+    const { data, error } = await sb
+      .from("bookings")
+      .select(
+        "id, starts_at, status, notes, estimated_total_cents, final_total_cents, pets(name, species, size, breed, is_anxious_or_aggressive, notes), profiles(full_name, phone), service:services!bookings_service_id_fkey(name), transport:services!bookings_transport_service_id_fkey(name), booking_addons(services(name))",
+      )
+      .gte("starts_at", start)
+      .lte("starts_at", end)
+      .order("starts_at");
+    if (error) setMsg(error.message);
+    setBookings((data ?? []) as unknown as AdminBooking[]);
+  }, [day, sb]);
+
+  const loadOrders = useCallback(async () => {
+    const { data, error } = await sb
+      .from("orders")
+      .select("id, created_at, status, fulfilment, delivery_address, total_cents, profiles(full_name, phone), order_items(quantity, products(name))")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) setMsg(error.message);
+    setOrders((data ?? []) as unknown as AdminOrder[]);
+  }, [sb]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (tab === "bookings") loadBookings();
+    if (tab === "orders") loadOrders();
+  }, [isAdmin, tab, loadBookings, loadOrders]);
+
+  async function updateBooking(id: string, status: string, finalDollars: string) {
+    const final = finalDollars.trim() ? Math.round(parseFloat(finalDollars) * 100) : null;
+    const { error } = await sb.from("bookings").update({ status, final_total_cents: final }).eq("id", id);
+    setMsg(error ? error.message : status === "completed" ? "Saved. Points added to the customer." : "Saved.");
+    loadBookings();
+  }
+
+  async function updateOrder(id: string, status: string) {
+    const { error } = await sb.from("orders").update({ status }).eq("id", id);
+    setMsg(error ? error.message : "Order updated.");
+    loadOrders();
+  }
+
+  async function markCodeUsed(e: React.FormEvent) {
+    e.preventDefault();
+    const { data, error } = await sb
+      .from("reward_redemptions")
+      .update({ used_at: new Date().toISOString() })
+      .eq("code", code.trim().toUpperCase())
+      .is("used_at", null)
+      .select("code, rewards(name)");
+    if (error) return setMsg(error.message);
+    const row = data?.[0] as unknown as { code: string; rewards: { name: string } | null } | undefined;
+    setMsg(row ? `Code ${row.code} used: ${row.rewards?.name}.` : "Code not found or already used.");
+    setCode("");
+  }
+
+  if (user === undefined || (user && isAdmin === null)) return <div className="container-lc py-20 text-ink-soft">Loading…</div>;
+  if (!user || !isAdmin) {
+    return (
+      <div className="container-lc flex max-w-xl flex-col gap-4 py-20">
+        <h1 className="text-4xl">Salon admin</h1>
+        <p className="text-ink-soft">This page is for Le Cuddles staff only.</p>
+        <Link href={user ? "/account" : "/login?next=/admin"} className="btn-primary self-start">{user ? "Back to my account" : "Log in"}</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-mint">
+      <div className="container-lc flex flex-col gap-6 py-12">
+        <h1 className="text-5xl">Salon admin</h1>
+        <div className="flex flex-wrap gap-2.5">
+          {(["bookings", "orders", "rewards"] as const).map((t) => (
+            <button key={t} className={tab === t ? "pill-on" : "pill-off"} onClick={() => { setTab(t); setMsg(""); }}>
+              {t === "bookings" ? "Bookings" : t === "orders" ? "Shop orders" : "Reward codes"}
+            </button>
+          ))}
+        </div>
+        {msg && <p className="rounded-2xl bg-white p-4 font-medium">{msg}</p>}
+
+        {tab === "bookings" && (
+          <div className="flex flex-col gap-4">
+            <label className="label max-w-xs">Day<input type="date" className="input" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+            {bookings.length === 0 && <p className="card text-ink-soft">No bookings on this day.</p>}
+            {bookings.map((b) => (
+              <BookingRow key={b.id} b={b} onSave={updateBooking} />
+            ))}
+          </div>
+        )}
+
+        {tab === "orders" && (
+          <div className="flex flex-col gap-4">
+            {orders.length === 0 && <p className="card text-ink-soft">No orders yet.</p>}
+            {orders.map((o) => (
+              <div key={o.id} className="card flex flex-wrap items-start justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <span className="font-semibold">{o.id.slice(0, 8).toUpperCase()} · {money(o.total_cents)}</span>
+                  <span className="text-sm text-ink-soft">{o.profiles?.full_name} · {o.profiles?.phone} · {new Date(o.created_at).toLocaleDateString("en-SG")}</span>
+                  <span className="text-sm">{o.order_items.map((i) => `${i.quantity} × ${i.products?.name}`).join(", ")}</span>
+                  <span className="text-sm text-ink-soft">{o.fulfilment === "collect" ? "Collect at next groom" : `Deliver to: ${o.delivery_address}`}</span>
+                </div>
+                <select className="input w-auto" value={o.status} onChange={(e) => updateOrder(o.id, e.target.value)} aria-label="Order status">
+                  {ORDER_STATUSES.map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === "rewards" && (
+          <form onSubmit={markCodeUsed} className="card flex max-w-md flex-col gap-3">
+            <h2 className="text-2xl">Use a reward code</h2>
+            <label className="label">Code from the customer<input className="input font-mono uppercase" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
+            <button className="btn-primary">Mark as used</button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function BookingRow({ b, onSave }: { b: AdminBooking; onSave: (id: string, status: string, final: string) => void }) {
+  const [status, setStatus] = useState(b.status);
+  const [final, setFinal] = useState(b.final_total_cents != null ? String(b.final_total_cents / 100) : "");
+  const extras = [...b.booking_addons.map((a) => a.services?.name), b.transport?.name].filter(Boolean).join(", ");
+  return (
+    <div className="card flex flex-wrap items-start justify-between gap-4">
+      <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
+        <span className="font-display text-2xl">{sgTime(b.starts_at)} · {b.pets?.name}</span>
+        <span className="text-[15px]">
+          {b.service?.name}{extras ? ` + ${extras}` : ""} · est. {money(b.estimated_total_cents)}
+        </span>
+        <span className="text-sm text-ink-soft">
+          {[b.pets?.breed, b.pets?.size ? sizeLabel[b.pets.size] : b.pets?.species].filter(Boolean).join(" · ")}
+          {b.pets?.notes ? ` · ${b.pets.notes}` : ""}
+        </span>
+        {b.pets?.is_anxious_or_aggressive && <span className="self-start rounded-full bg-[#fef3c7] px-3 py-1 text-xs font-semibold text-[#92400e]">Anxious or aggressive</span>}
+        <span className="text-sm text-ink-soft">{b.profiles?.full_name} · {b.profiles?.phone}</span>
+        {b.notes && <span className="text-sm">Note: {b.notes}</span>}
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="label">Status
+          <select className="input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
+            {BOOKING_STATUSES.map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </label>
+        <label className="label">Final price ($)
+          <input className="input w-28" inputMode="decimal" value={final} onChange={(e) => setFinal(e.target.value)} placeholder={String(b.estimated_total_cents / 100)} />
+        </label>
+        <button className="btn-primary min-h-12" onClick={() => onSave(b.id, status, final)}>Save</button>
+      </div>
+    </div>
+  );
+}

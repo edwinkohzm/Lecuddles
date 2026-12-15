@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* Le Cuddles brand colours */
+@theme {
+  --color-teal: #0f766e;
+  --color-teal-dark: #134e4a;
+  --color-teal-mid: #14b8a6;
+  --color-teal-light: #99f6e4;
+  --color-mint: #f0fdfa;
+  --color-mint-line: #ccfbf1;
+  --color-ink: #123b38;
+  --color-ink-soft: #2f5551;
+  --color-coral: #fb7185;
+  --font-display: "Fredoka", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+@utility container-lc {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+}
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 py-3 font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-teal text-white hover:bg-teal-dark;
+}
+@utility btn-outline {
+  @apply btn border-2 border-teal-light bg-white text-ink hover:border-teal;
+}
+@utility card {
+  @apply rounded-3xl border-2 border-mint-line bg-white p-6;
+}
+@utility input {
+  @apply w-full rounded-xl border-2 border-mint-line bg-white px-4 py-3 text-ink outline-none focus:border-teal;
+}
+@utility label {
+  @apply flex flex-col gap-1.5 text-sm font-semibold;
+}
+@utility pill {
+  @apply min-h-11 rounded-full border-2 px-4 py-2.5 text-[15px] font-medium transition;
+}
+@utility pill-on {
+  @apply pill border-teal bg-teal text-white;
+}
+@utility pill-off {
+  @apply pill border-mint-line bg-white text-ink hover:border-teal-light;
+}
+@utility eyebrow {
+  @apply text-sm font-semibold tracking-[0.2em] text-teal uppercase;
+}
