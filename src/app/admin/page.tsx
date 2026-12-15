@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useUser } from "@/lib/useUser";
 import { money, sgDate, sgTime, sizeLabel } from "@/lib/format";
 import { PetAvatar, ageLabel, birthdayLabel } from "@/components/PetAvatar";
+import { OpeningTimes } from "./OpeningTimes";
 
 type AdminBooking = {
   id: string; starts_at: string; status: string; notes: string | null;
@@ -29,7 +30,7 @@ export default function AdminPage() {
   const user = useUser();
   const sb = supabaseBrowser();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [tab, setTab] = useState<"bookings" | "orders" | "rewards">("bookings");
+  const [tab, setTab] = useState<"bookings" | "times" | "orders" | "rewards">("bookings");
   const [day, setDay] = useState(sgDate(0));
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -116,9 +117,9 @@ export default function AdminPage() {
       <div className="container-lc flex flex-col gap-6 py-12">
         <h1 className="text-5xl">Salon admin</h1>
         <div className="flex flex-wrap gap-2.5">
-          {(["bookings", "orders", "rewards"] as const).map((t) => (
+          {(["bookings", "times", "orders", "rewards"] as const).map((t) => (
             <button key={t} className={tab === t ? "pill-on" : "pill-off"} onClick={() => { setTab(t); setMsg(""); }}>
-              {t === "bookings" ? "Bookings" : t === "orders" ? "Shop orders" : "Reward codes"}
+              {t === "bookings" ? "Bookings" : t === "times" ? "Opening times" : t === "orders" ? "Shop orders" : "Reward codes"}
             </button>
           ))}
         </div>
@@ -126,13 +127,21 @@ export default function AdminPage() {
 
         {tab === "bookings" && (
           <div className="flex flex-col gap-4">
-            <label className="label max-w-xs">Day<input type="date" className="input" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+            <div className="flex flex-wrap items-end gap-3">
+              <button className="btn-outline" aria-label="Previous day" onClick={() => setDay(shiftDay(day, -1))}>‹</button>
+              <label className="label">Day<input type="date" className="input" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+              <button className="btn-outline" aria-label="Next day" onClick={() => setDay(shiftDay(day, 1))}>›</button>
+              <button className="btn-outline" onClick={() => setDay(sgDate(0))}>Today</button>
+              <span className="pb-3 font-semibold">{new Date(`${day}T12:00:00+08:00`).toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long" })} · {bookings.filter((b) => !["cancelled", "no_show"].includes(b.status)).length} booked</span>
+            </div>
             {bookings.length === 0 && <p className="card text-ink-soft">No bookings on this day.</p>}
             {bookings.map((b) => (
               <BookingRow key={b.id} b={b} onSave={updateBooking} />
             ))}
           </div>
         )}
+
+        {tab === "times" && <OpeningTimes onMessage={setMsg} />}
 
         {tab === "orders" && (
           <div className="flex flex-col gap-4">
@@ -199,6 +208,60 @@ function BookingRow({ b, onSave }: { b: AdminBooking; onSave: (id: string, statu
         </label>
         <button className="btn-primary min-h-12" onClick={() => onSave(b.id, status, final)}>Save</button>
       </div>
+      <div className="flex w-full flex-wrap gap-2.5 border-t border-mint pt-3">
+        {waNumber(b.profiles?.phone) && (
+          <a className="pill-off" target="_blank" rel="noreferrer" href={`https://wa.me/${waNumber(b.profiles?.phone)}?text=${encodeURIComponent(customerMessage(b))}`}>
+            WhatsApp customer to confirm
+          </a>
+        )}
+        <a className="pill-off" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(groomerMessage(b))}`}>
+          Send to groomer
+        </a>
+      </div>
     </div>
   );
+}
+
+function shiftDay(day: string, by: number) {
+  const d = new Date(`${day}T12:00:00+08:00`);
+  d.setUTCDate(d.getUTCDate() + by);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(d);
+}
+
+/** Singapore numbers: 8 digits become 65XXXXXXXX. Returns null if it doesn't look like a phone number. */
+function waNumber(phone: string | null | undefined) {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length === 8) return `65${digits}`;
+  if (digits.length >= 10) return digits;
+  return null;
+}
+
+function whenText(b: AdminBooking) {
+  const date = new Date(b.starts_at).toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "long", day: "numeric", month: "long" });
+  return `${date} at ${sgTime(b.starts_at)}`;
+}
+
+function extrasText(b: AdminBooking) {
+  return [...b.booking_addons.map((a) => a.services?.name), b.transport?.name].filter(Boolean).join(", ");
+}
+
+function customerMessage(b: AdminBooking) {
+  const first = b.profiles?.full_name?.split(" ")[0] ?? "there";
+  return `Hi ${first}, this is Le Cuddles. We've received ${b.pets?.name}'s booking for ${b.service?.name?.toLowerCase()} on ${whenText(b)}${extrasText(b) ? ` (with ${extrasText(b).toLowerCase()})` : ""}. Estimated total ${money(b.estimated_total_cents)}, final price confirmed on the day. Reply YES to confirm, or let us know if you need to change anything.`;
+}
+
+function groomerMessage(b: AdminBooking) {
+  const pet = b.pets;
+  return [
+    `New booking: ${whenText(b)}`,
+    `Pet: ${pet?.name} (${[pet?.breed, pet?.size ? sizeLabel[pet.size] : pet?.species].filter(Boolean).join(", ")})`,
+    `Service: ${b.service?.name}${extrasText(b) ? ` + ${extrasText(b)}` : ""}`,
+    pet?.is_anxious_or_aggressive ? "Note: anxious or aggressive with strangers" : null,
+    pet?.notes ? `Pet notes: ${pet.notes}` : null,
+    b.notes ? `Customer notes: ${b.notes}` : null,
+    `Owner: ${b.profiles?.full_name ?? ""} ${b.profiles?.phone ?? ""}`.trim(),
+    `Estimate: ${money(b.estimated_total_cents)}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

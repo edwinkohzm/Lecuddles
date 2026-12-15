@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { Logo } from "./Logo";
 import { useCart } from "./CartProvider";
 import { useUser } from "@/lib/useUser";
@@ -18,6 +19,11 @@ export function Header() {
   const user = useUser();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    if (!user) return;
+    supabaseBrowser().rpc("is_admin").then(({ data }: { data: boolean | null }) => setAdmin(!!data));
+  }, [user]);
 
   return (
     <header className="sticky top-0 z-30 border-b border-mint-line bg-white/95 backdrop-blur">
@@ -46,6 +52,9 @@ export function Header() {
               {n.label}
             </Link>
           ))}
+          {user && admin && (
+            <Link href="/admin" className={`py-2 font-semibold ${path.startsWith("/admin") ? "text-teal" : "text-ink hover:text-teal"}`}>Admin</Link>
+          )}
           <Link href={user ? "/account" : "/login"} className="py-2 font-medium text-ink hover:text-teal">
             {user ? "My account" : "Log in"}
           </Link>
