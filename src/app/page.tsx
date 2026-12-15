@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/Logo";
 import { SALON } from "@/components/Footer";
 import { ProductCard } from "@/components/ProductCard";
+import { WhyLeCuddles } from "@/components/WhyLeCuddles";
 import { getProducts, getServices, getLoyaltySettings } from "@/lib/catalogue";
 import { priceLabel } from "@/lib/format";
 
@@ -52,6 +53,8 @@ export default async function Home() {
           </Link>
         ))}
       </section>
+
+      <WhyLeCuddles />
 
       <section className="bg-mint">
         <div className="container-lc flex flex-col gap-8 py-16">
