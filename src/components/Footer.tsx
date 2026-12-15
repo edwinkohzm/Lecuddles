@@ -6,7 +6,7 @@ export const SALON = {
   address: "20 Eastwood Rd, Singapore 486442",
   phone: "6448 0466",
   phoneHref: "tel:+6564480466",
-  hours: "Open until 8pm",
+  hours: "11am to 8pm, closed Wednesdays",
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=LeCuddles%2C%2020%20Eastwood%20Rd%2C%20Singapore%20486442",
 };
 
